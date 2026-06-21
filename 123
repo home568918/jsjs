@@ -1,0 +1,96 @@
+// 加密域名 + 后缀
+const domains = [
+  "aHR0cHM6Ly9vcGUwOTEuc3R1ZHktb2suY29tOjE1ODg4",
+  "aHR0cHM6Ly9veTV0dC5tYW5hZ2UtbGEuY29tOjEzODg4",
+  "aHR0cHM6Ly9vcGUwOTEuYWJhLWN1c3MuY29tOjE0ODg4",
+  "aHR0cHM6Ly9vcGUwOTEuMDk3NzMuYXBwOjEyODg4Lw=="
+];
+const suffix = "MDk3NzcuaHRtbA==";
+
+// 解密函数
+function d(s) {
+  return atob(s);
+}
+
+// 真实地址
+const realDomains = domains.map(item => d(item));
+const realSuffix = d(suffix);
+
+// 测速
+function checkSpeed(url) {
+  return new Promise(resolve => {
+    const img = new Image();
+    const timer = setTimeout(() => {
+      resolve({ status: "无法访问", time: "-", server: "离线" });
+    }, 5000);
+    const start = Date.now();
+    img.onload = img.onerror = () => {
+      clearTimeout(timer);
+      resolve({ status: "正常", time: Date.now() - start, server: "在线" });
+    };
+    img.src = `${url}/favicon.ico?r=${Math.random()}`;
+  });
+}
+
+// 跳转方法
+window.go = function(i) {
+  const url = realDomains[i] + "/" + realSuffix;
+  window.open(url, "_blank");
+};
+
+// 启动检测（去掉加载提示，直接显示结果）
+window.startCheck = async function() {
+  const el = document.getElementById("result");
+  // 先渲染表头和空行/占位，再填充数据
+  let html = `<div class="table-head">
+    <div class="col-url">节点名称</div>
+    <div class="col-status">状态</div>
+    <div class="col-speed">响应速度</div>
+    <div class="col-server">服务器</div>
+    <div class="col-go">操作</div>
+  </div>`;
+
+  // 先渲染“等待检测”状态，避免空白
+  realDomains.forEach((_, i) => {
+    html += `
+    <div class="table-row">
+      <div class="col-url">节点入口${i+1}</div>
+      <div class="col-status">检测中...</div>
+      <div class="col-speed">-</div>
+      <div class="col-server">-</div>
+      <div class="col-go"><button class="go-btn" onclick="go(${i})">点击进入</button></div>
+    </div>`;
+  });
+  el.innerHTML = html;
+
+  // 开始测速并更新数据
+  const results = await Promise.all(realDomains.map(checkSpeed));
+  
+  // 重新渲染最终结果
+  html = `<div class="table-head">
+    <div class="col-url">节点名称</div>
+    <div class="col-status">状态</div>
+    <div class="col-speed">响应速度</div>
+    <div class="col-server">服务器</div>
+    <div class="col-go">操作</div>
+  </div>`;
+
+  realDomains.forEach((_, i) => {
+    const res = results[i];
+    const cls = res.status === "正常" ? "status-online" : "status-offline";
+    // 毫秒转秒，保留2位小数
+    const showTime = res.time === "-" ? "-" : (res.time / 1000).toFixed(2) + " 秒";
+    html += `
+    <div class="table-row">
+      <div class="col-url">节点入口${i+1}</div>
+      <div class="col-status ${cls}">${res.status}</div>
+      <div class="col-speed">${showTime}</div>
+      <div class="col-server">${res.server}</div>
+      <div class="col-go"><button class="go-btn" onclick="go(${i})">点击进入</button></div>
+    </div>`;
+  });
+  el.innerHTML = html;
+};
+
+// 页面加载自动检测
+window.addEventListener("DOMContentLoaded", startCheck);
